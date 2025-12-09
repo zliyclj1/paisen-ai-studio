@@ -1,0 +1,41 @@
+# Dependencies
+node_modules
+.pnpm-store
+pnpm-lock.yaml
+
+# Build outputs
+dist
+.next
+out
+build
+
+# Development
+.git
+.gitignore
+*.md
+.vscode
+.idea
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Testing
+coverage
+.nyc_output
+
+# Uploads
+uploads
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Prisma
+prisma/migrations

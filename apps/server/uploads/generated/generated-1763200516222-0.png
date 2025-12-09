@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">
+        <rect width="100%" height="100%" fill="#FF6B6B"/>
+        <text x="50%" y="45%" font-family="Arial" font-size="24" fill="#333" text-anchor="middle">AI Generated Mock</text>
+        <text x="50%" y="55%" font-family="Arial" font-size="16" fill="#666" text-anchor="middle">Image 1</text>
+        <text x="50%" y="70%" font-family="Arial" font-size="12" fill="#999" text-anchor="middle">512x512</text>
+      </svg>

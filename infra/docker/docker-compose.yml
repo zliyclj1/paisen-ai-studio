@@ -1,0 +1,50 @@
+version: "3.9"
+services:
+  web:
+    build: ./apps/web
+    container_name: paisen_web
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: "http://localhost:4000"
+    depends_on:
+      - server
+
+  server:
+    build: ./apps/server
+    container_name: paisen_server
+    restart: always
+    ports:
+      - "4000:4000"
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgres@db:5432/paisen"
+      REDIS_URL: "redis://redis:6379"
+      NODE_ENV: "development"
+    depends_on:
+      - db
+      - redis
+
+  db:
+    image: postgres:14
+    container_name: paisen_db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: paisen
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:6
+    container_name: paisen_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    command: ["redis-server"]
+
+volumes:
+  postgres_data:

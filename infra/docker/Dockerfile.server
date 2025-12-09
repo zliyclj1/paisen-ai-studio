@@ -1,0 +1,67 @@
+# 多阶段构建 - Server
+FROM node:20-alpine AS base
+
+# 安装 pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# 依赖阶段
+FROM base AS deps
+WORKDIR /app
+
+# 复制 package.json 和 pnpm-lock.yaml
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* ./
+COPY apps/server/package.json ./apps/server/
+COPY packages/types/package.json ./packages/types/
+COPY infra/prisma/package.json ./infra/prisma/
+
+# 安装依赖
+RUN pnpm install --frozen-lockfile
+
+# 构建阶段
+FROM base AS builder
+WORKDIR /app
+
+# 复制依赖
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/apps/server/node_modules ./apps/server/node_modules
+COPY --from=deps /app/packages/types/node_modules ./packages/types/node_modules
+COPY --from=deps /app/infra/prisma/node_modules ./infra/prisma/node_modules
+
+# 复制源代码
+COPY . .
+
+# 构建 types
+WORKDIR /app/packages/types
+RUN pnpm build
+
+# 生成 Prisma Client
+WORKDIR /app/infra/prisma
+RUN pnpm generate
+
+# 构建 server
+WORKDIR /app/apps/server
+RUN pnpm build
+
+# 运行阶段
+FROM base AS runner
+WORKDIR /app
+
+ENV NODE_ENV production
+
+# 创建非 root 用户
+RUN addgroup --system --gid 1001 nodejs
+RUN adduser --system --uid 1001 nestjs
+
+# 复制构建产物
+COPY --from=builder --chown=nestjs:nodejs /app/apps/server/dist ./dist
+COPY --from=builder --chown=nestjs:nodejs /app/node_modules ./node_modules
+COPY --from=builder --chown=nestjs:nodejs /app/apps/server/package.json ./
+
+# 创建 uploads 目录
+RUN mkdir -p /app/uploads && chown -R nestjs:nodejs /app/uploads
+
+USER nestjs
+
+EXPOSE 3001
+
+CMD ["node", "dist/main"]

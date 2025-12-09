@@ -1,0 +1,32 @@
+{
+  "name": "paisen-ai-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "湃森AI工具 - 智能营销内容创作平台",
+  "scripts": {
+    "dev": "pnpm --parallel -r dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "docker:up": "docker-compose -f infra/docker/docker-compose.yml up -d",
+    "docker:down": "docker-compose -f infra/docker/docker-compose.yml down",
+    "prisma:generate": "cd infra/prisma && prisma generate",
+    "prisma:migrate": "cd infra/prisma && prisma migrate dev",
+    "prisma:seed": "cd infra/prisma && tsx seed.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@typescript-eslint/eslint-plugin": "^6.19.0",
+    "@typescript-eslint/parser": "^6.19.0",
+    "eslint": "^8.56.0",
+    "prettier": "^3.2.4",
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "pnpm": ">=8.0.0"
+  },
+  "dependencies": {
+    "xiaohongshu-mcp": "^0.0.1"
+  }
+}

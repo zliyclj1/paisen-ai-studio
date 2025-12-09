@@ -1,0 +1,252 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BANNED
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  password  String
+  name      String?
+  role      UserRole   @default(USER)
+  status    UserStatus @default(ACTIVE)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  images      Image[]
+  aiTasks     AiTask[]
+  postRecords PostRecord[]
+
+  @@map("users")
+}
+
+enum ImageCategory {
+  PRODUCT           // 白底鞋图（原始上传）
+  GENERATED_SHOE    // AI生成的上脚图
+  LIFESTYLE
+  BANNER
+  AVATAR
+  OTHER
+}
+
+enum ImageStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model Image {
+  id            String        @id @default(cuid())
+  originalPath  String
+  processedPath String?
+  category      ImageCategory @default(OTHER)
+  tags          String[]      @default([])
+  width         Int
+  height        Int
+  size          Int
+  mimeType      String
+  userId        String
+  taskId        String?
+  status        ImageStatus   @default(PENDING)
+
+  // Shoe AI Studio V5.0 新增字段
+  sourceImageId String?       // 如果是AI生成图，关联原始鞋图ID
+  aiMetadata    Json?         // AI生成元数据（标签、参数等）
+
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user            User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  aiTask          AiTask? @relation(fields: [taskId], references: [id])
+  sourceImage     Image?  @relation("GeneratedFrom", fields: [sourceImageId], references: [id])
+  generatedImages Image[] @relation("GeneratedFrom")
+
+  @@index([userId])
+  @@index([category])
+  @@index([status])
+  @@index([createdAt])
+  @@index([sourceImageId])
+  @@map("images")
+}
+
+enum AiTaskType {
+  IMAGE_GENERATION      // M1 单张生成
+  BATCH_GENERATION      // M1 批量生成
+  IMAGE_RECOGNITION     // M2 图像识别
+  COPYWRITING          // M2 文案生成
+  IMAGE_EDIT
+  TEXT_GENERATION
+  VIDEO_GENERATION
+}
+
+enum AiTaskStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model AiTask {
+  id         String        @id @default(cuid())
+  type       AiTaskType
+  status     AiTaskStatus  @default(PENDING)
+  input      Json
+  output     Json?
+  error      String?
+  userId     String
+
+  // Shoe AI Studio V5.0 新增字段
+  batchSize     Int?         // 批量任务数量
+  progress      Int          @default(0) // 进度 0-100
+  selectedTags  String[]     @default([]) // 选择的标签ID
+  modelConfigId String?      // 使用的模型配置
+
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  completedAt DateTime?
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  images      Image[]
+  modelConfig ModelConfig? @relation(fields: [modelConfigId], references: [id])
+  postRecords PostRecord[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([modelConfigId])
+  @@map("ai_tasks")
+}
+
+enum PostPlatform {
+  XIAOHONGSHU
+  WEIBO
+  DOUYIN
+  KUAISHOU
+}
+
+enum PostStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  FAILED
+}
+
+model PostRecord {
+  id           String       @id @default(cuid())
+  platform     PostPlatform
+  status       PostStatus   @default(DRAFT)
+  title        String
+  content      String
+  images       String[]     @default([])
+  tags         String[]     @default([])
+  userId       String
+
+  // Shoe AI Studio V5.0 新增字段
+  aiTaskId     String?      // 关联的AI文案生成任务
+  autoTags     String[]     @default([]) // AI识别的标签
+
+  publishedAt  DateTime?
+  scheduledAt  DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  aiTask AiTask? @relation(fields: [aiTaskId], references: [id])
+
+  @@index([userId])
+  @@index([platform])
+  @@index([status])
+  @@index([scheduledAt])
+  @@index([aiTaskId])
+  @@map("post_records")
+}
+
+// =============================================
+// Shoe AI Studio V5.0 新增表
+// =============================================
+
+enum TagType {
+  ANGLE      // 视角
+  SCENE      // 场景
+  SEASON     // 季节
+  ACCESSORY  // 配饰
+  AESTHETIC  // 审美
+  MODEL      // 模特特征
+  SIZE       // 图片尺寸
+  OTHER
+}
+
+model Tag {
+  id         String   @id @default(cuid())
+  label      String   // 中文标签名
+  type       TagType  // 分类
+  promptEn   String   // 英文提示词
+  weight     Float    @default(1.0) // 权重 0-1
+  enabled    Boolean  @default(true) // 是否启用
+  sortOrder  Int      @default(0) // 排序
+  imageUrl   String?  // 标签预览图片URL（可选）
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([type])
+  @@index([enabled])
+  @@index([sortOrder])
+  @@map("tags")
+}
+
+enum ModelProvider {
+  OPENAI      // ChatGPT
+  FLUX
+  NANOBANANA
+  DEEPSEEK
+  LLAMA
+  LOCAL
+}
+
+enum ModelUsage {
+  IMAGE_GENERATION  // M1 图像生成
+  TEXT_GENERATION   // M2 文案生成
+  BOTH
+}
+
+model ModelConfig {
+  id          String        @id @default(cuid())
+  name        String        // 模型名称
+  provider    ModelProvider
+  usage       ModelUsage
+  apiKey      String?       // API Key（加密存储）
+  endpoint    String?       // API端点或本地地址
+  enabled     Boolean       @default(true)
+  isDefault   Boolean       @default(false) // 是否默认
+  parameters  Json?         // 额外参数
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  aiTasks     AiTask[]
+
+  @@index([provider])
+  @@index([usage])
+  @@index([enabled])
+  @@index([isDefault])
+  @@map("model_configs")
+}
